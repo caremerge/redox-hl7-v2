@@ -124,4 +124,48 @@ describe('Function: writeField', function() {
 		  ret = generator.writeField(field, 'PID.3');
 		  expect(ret).to.equal('12345\\E\\^^^MR');
 	  });
+
+	  it('should pad varies fields up to the maximum index', function(){
+		  ret = generator.writeField({100: {100: 'LAST'}}, 'OBX.5');
+		  expect(ret).to.equal(_repeat('^', 99) + _repeat('&', 99) + 'LAST');
+	  });
+
+	  ['OBX.5', 'QPD.3', 'RDT.1', 'MFA.5', 'MFE.4'].forEach(function(fieldName){
+		  it('should reject out of range indexes in varies field ' + fieldName, function(){
+			  ['101', '100000000', '2e7', 'Infinity'].forEach(function(index){
+				  expect(function(){
+					  generator.writeField(JSON.parse('{"' + index + '":"x"}'), fieldName);
+				  }).to.throw(/exceeds the maximum/);
+				  expect(function(){
+					  generator.writeField(JSON.parse('{"1":"a","2":{"1":"b","' + index + '":"c"}}'), fieldName);
+				  }).to.throw(/exceeds the maximum/);
+			  });
+		  });
+	  });
+
+	  it('should reject out of range varies indexes when writing segments and messages', function(){
+		  var userParameters = JSON.parse('{"1":"a","100000000":"b"}');
+
+		  expect(function(){
+			  generator.writeSegment({3: {1: 'CODE'}, 5: [userParameters]}, 'OBX');
+		  }).to.throw(/exceeds the maximum/);
+
+		  expect(function(){
+			  generator.write({
+				  MSH: {
+					  7: {1: '20150915004731'},
+					  9: {1: 'QBP', 2: 'Q11'},
+					  10: '1',
+					  11: {1: 'T'},
+					  12: {1: '2.5'}
+				  },
+				  QPD: {1: {1: 'Q11'}, 3: userParameters},
+				  RCP: {1: 'I'}
+			  });
+		  }).to.throw(/exceeds the maximum/);
+	  });
+
+	  function _repeat(str, times){
+		  return new Array(times + 1).join(str);
+	  }
   });
